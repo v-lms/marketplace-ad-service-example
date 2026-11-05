@@ -6,6 +6,7 @@ from src.presentation.api.dependencies import (
     CurrentUserIdDep,
     DeleteAdDep,
     GetAdDep,
+    IncrementAdViewsDep,
     ListAdsDep,
     UpdateAdDep,
 )
@@ -60,9 +61,11 @@ async def list_my_ads(
 @router.get("/{ad_id}")
 async def get_ad(
     ad_id: int,
+    increment_views: IncrementAdViewsDep,
     usecase: GetAdDep,
 ) -> AdResponse:
     try:
+        await increment_views.execute(ad_id)
         view = await usecase.execute(ad_id)
     except AdNotFoundError:
         raise HTTPException(

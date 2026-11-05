@@ -65,6 +65,13 @@ class FakeAdRepository(AdRepository):
     async def save(self, ad: Ad) -> None:
         self._ads[ad.id] = ad
 
+    async def increment_views(self, ad_id: int) -> Ad | None:
+        ad = self._ads.get(ad_id)
+        if ad is None:
+            return None
+        ad.views += 1
+        return ad
+
 
 class FakeOutboxRepository(OutboxRepository):
     def __init__(self) -> None:

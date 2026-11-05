@@ -89,6 +89,20 @@ class SQLAlchemyAdRepository(AdRepository):
         )
         await self._session.execute(query)
 
+    async def increment_views(self, ad_id: int) -> Ad | None:
+        query = (
+            update(AdModel)
+            .where(
+                AdModel.id == ad_id,
+                AdModel.status == AdStatus.ACTIVE.value,
+            )
+            .values(views=AdModel.views + 1)
+            .returning(AdModel)
+        )
+        result = await self._session.execute(query)
+        model = result.scalar_one_or_none()
+        return _to_entity(model) if model is not None else None
+
 
 def _to_entity(model: AdModel) -> Ad:
     return Ad(
