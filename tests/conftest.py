@@ -10,6 +10,7 @@ from src.application.ports.repositories import AdRepository
 from src.application.ports.uow import UnitOfWork
 from src.application.ports.user_profile import UserInfo, UserProfileService
 from src.domain.entities import Ad, AdStatus
+from src.trace_context import get_trace_id
 
 
 class FakeAdRepository(AdRepository):
@@ -72,7 +73,12 @@ class FakeOutboxRepository(OutboxRepository):
 
     async def add(self, event_type: str, payload: dict[str, Any]) -> None:
         self.messages.append(
-            OutboxMessage(id=self._next_id, event_type=event_type, payload=payload)
+            OutboxMessage(
+                id=self._next_id,
+                event_type=event_type,
+                payload=payload,
+                trace_id=get_trace_id(),
+            )
         )
         self._next_id += 1
 
@@ -85,10 +91,12 @@ class FakeOutboxRepository(OutboxRepository):
 
 class FakeMessageBroker(MessageBroker):
     def __init__(self) -> None:
-        self.sent: list[dict[str, Any]] = []
+        self.sent: list[tuple[dict[str, Any], str | None]] = []
 
-    async def send(self, payload: dict[str, Any]) -> None:
-        self.sent.append(payload)
+    async def send(
+        self, payload: dict[str, Any], trace_id: str | None
+    ) -> None:
+        self.sent.append((payload, trace_id))
 
 
 class FakeUserProfileService(UserProfileService):

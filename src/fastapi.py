@@ -13,9 +13,11 @@ from src.presentation.api.dependencies import setup
 from src.presentation.api.routes.internal import router as internal_router
 from src.presentation.api.routes.public import router as public_router
 from src.settings import Settings
+from src.trace_context import TraceIdMiddleware, configure_logging
 
 
 def create_app() -> FastAPI:
+    configure_logging()
     settings = Settings()
 
     engine = create_engine(settings)
@@ -32,6 +34,7 @@ def create_app() -> FastAPI:
             yield
 
     app = FastAPI(title="Ad Service", lifespan=lifespan)
+    app.add_middleware(TraceIdMiddleware)
     app.include_router(public_router)
     app.include_router(internal_router)
     return app

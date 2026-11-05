@@ -4,8 +4,13 @@ from typing import Callable
 
 from src.application.ports.message_broker import MessageBroker
 from src.application.ports.uow import UnitOfWork
+from src.trace_context import set_trace_id, trace_id_var
 
 logger = logging.getLogger(__name__)
+
+
+class _MessagePublishError(RuntimeError):
+    pass
 
 
 class OutboxRelay:
@@ -25,6 +30,9 @@ class OutboxRelay:
         while True:
             try:
                 published = await self._process_batch()
+            except _MessagePublishError:
+                await asyncio.sleep(self._idle_sleep)
+                continue
             except Exception:
                 logger.exception("outbox relay batch failed")
                 await asyncio.sleep(self._idle_sleep)
@@ -39,14 +47,22 @@ class OutboxRelay:
                 return 0
 
             for message in messages:
-                await self._broker.send(
-                    {
-                        "event": message.event_type,
-                        "payload": message.payload,
-                    },
-                )
+                token = set_trace_id(message.trace_id)
+                try:
+                    await self._broker.send(
+                        {
+                            "event": message.event_type,
+                            "payload": message.payload,
+                        },
+                        message.trace_id,
+                    )
+                    logger.info("relayed outbox message %s", message.id)
+                except Exception:
+                    logger.exception("failed to relay outbox message %s", message.id)
+                    raise _MessagePublishError from None
+                finally:
+                    trace_id_var.reset(token)
 
             await uow.outbox.mark_published([m.id for m in messages])
             await uow.commit()
-            logger.info("relayed %d outbox messages", len(messages))
             return len(messages)
