@@ -13,7 +13,7 @@ class GetAd(GetAdPort):
     async def execute(self, ad_id: int) -> AdView:
         async with self._uow:
             ad = await self._uow.ads.get_by_id(ad_id)
-            if ad is None or ad.status == AdStatus.ARCHIVED:
+            if ad is None or ad.status != AdStatus.ACTIVE:
                 raise AdNotFoundError
         user = await self._user_profile.user(ad.user_id)
         return AdView(ad=ad, user_name=user.name if user else None)

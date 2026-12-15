@@ -14,3 +14,6 @@ class UserProfileService(ABC):
         self,
         user_id: int,
     ) -> UserInfo | None: ...
+
+    @abstractmethod
+    async def is_active(self, user_id: int) -> bool: ...

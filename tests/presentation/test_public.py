@@ -1,5 +1,7 @@
 from httpx import AsyncClient
 
+from tests.conftest import FakeUserProfileService
+
 
 async def _create_ad(
     client: AsyncClient,
@@ -92,6 +94,40 @@ async def test_list_my_ads_only_mine(
 async def test_my_ads_requires_auth(client: AsyncClient) -> None:
     resp = await client.get("/ads/my")
     assert resp.status_code == 401
+
+
+async def test_deleted_user_token_is_rejected(
+    client: AsyncClient,
+    auth_headers: dict[str, str],
+    fake_user_profile: FakeUserProfileService,
+) -> None:
+    fake_user_profile.names.pop(1)
+
+    resp = await client.get("/ads/my", headers=auth_headers)
+
+    assert resp.status_code == 401
+
+
+async def test_auth_outage_fails_closed(
+    client: AsyncClient,
+    auth_headers: dict[str, str],
+    fake_user_profile: FakeUserProfileService,
+) -> None:
+    fake_user_profile.unavailable = True
+
+    resp = await client.post(
+        "/ads",
+        headers=auth_headers,
+        json={
+            "title": "T",
+            "description": "d",
+            "price": 100,
+            "category": "c",
+            "city": "x",
+        },
+    )
+
+    assert resp.status_code == 503
 
 
 async def test_update_ad_by_author(

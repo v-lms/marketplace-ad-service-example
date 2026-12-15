@@ -25,6 +25,7 @@ class AdModel(Base):
     user_id: Mapped[int] = mapped_column()
     title: Mapped[str] = mapped_column(String(255))
     description: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     price: Mapped[int] = mapped_column()
     category: Mapped[str] = mapped_column(String(100))
     city: Mapped[str] = mapped_column(String(100))

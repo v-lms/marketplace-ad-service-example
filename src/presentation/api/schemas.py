@@ -28,6 +28,7 @@ class AdResponse(BaseModel):
     user_name: str | None = None
     title: str
     description: str
+    reason: str | None = None
     price: int
     category: str
     city: str
@@ -44,6 +45,7 @@ class AdResponse(BaseModel):
             user_name=user_name,
             title=ad.title,
             description=ad.description,
+            reason=ad.reason,
             price=ad.price,
             category=ad.category,
             city=ad.city,
@@ -68,3 +70,16 @@ class AdListResponse(BaseModel):
 class MyAdsResponse(BaseModel):
     items: list[AdResponse]
     total: int
+
+
+class BlockAdRequest(BaseModel):
+    reason: str = Field(min_length=1)
+    expected_updated_at: datetime
+
+
+class BlockAdResponse(BaseModel):
+    applied: bool
+
+
+class ArchiveUserAdsResponse(BaseModel):
+    archived_count: int

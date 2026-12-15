@@ -4,3 +4,7 @@ class AdNotFoundError(Exception):
 
 class ForbiddenError(Exception):
     pass
+
+
+class AuthServiceUnavailableError(Exception):
+    pass

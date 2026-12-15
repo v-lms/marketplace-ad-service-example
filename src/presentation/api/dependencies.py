@@ -5,8 +5,11 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from src.application.exceptions import AuthServiceUnavailableError
 from src.application.ports.uow import UnitOfWork
 from src.application.ports.usecases import (
+    ArchiveUserAdsPort,
+    BlockAdPort,
     CreateAdPort,
     DeleteAdPort,
     GetAdInternalPort,
@@ -16,6 +19,8 @@ from src.application.ports.usecases import (
     UpdateAdPort,
 )
 from src.application.ports.user_profile import UserProfileService
+from src.application.usecases.archive_user_ads import ArchiveUserAds
+from src.application.usecases.block_ad import BlockAd
 from src.application.usecases.create_ad import CreateAd
 from src.application.usecases.delete_ad import DeleteAd
 from src.application.usecases.get_ad import GetAd
@@ -60,9 +65,10 @@ def get_user_profile_service() -> UserProfileService:
 bearer_scheme = HTTPBearer()
 
 
-def get_current_user_id(
+async def get_current_user_id(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     settings: "SettingsDep",
+    user_profile: "UserProfileServiceDep",
 ) -> int:
     try:
         payload = jwt.decode(
@@ -80,7 +86,20 @@ def get_current_user_id(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",
         )
-    return payload["user_id"]
+    user_id = payload["user_id"]
+    try:
+        is_active = await user_profile.is_active(user_id)
+    except AuthServiceUnavailableError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Auth service unavailable",
+        )
+    if not is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+    return user_id
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -124,6 +143,14 @@ def get_get_ad_internal(
     return GetAdInternal(uow)
 
 
+def get_block_ad(uow: UowDep) -> BlockAdPort:
+    return BlockAd(uow)
+
+
+def get_archive_user_ads(uow: UowDep) -> ArchiveUserAdsPort:
+    return ArchiveUserAds(uow)
+
+
 def get_list_ads(
     uow: UowDep,
     user_profile: UserProfileServiceDep,
@@ -137,4 +164,6 @@ DeleteAdDep = Annotated[DeleteAdPort, Depends(get_delete_ad)]
 GetAdDep = Annotated[GetAdPort, Depends(get_get_ad)]
 IncrementAdViewsDep = Annotated[IncrementAdViewsPort, Depends(get_increment_ad_views)]
 GetAdInternalDep = Annotated[GetAdInternalPort, Depends(get_get_ad_internal)]
+BlockAdDep = Annotated[BlockAdPort, Depends(get_block_ad)]
+ArchiveUserAdsDep = Annotated[ArchiveUserAdsPort, Depends(get_archive_user_ads)]
 ListAdsDep = Annotated[ListAdsPort, Depends(get_list_ads)]

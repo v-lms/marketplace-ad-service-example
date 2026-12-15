@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from datetime import datetime
 
 from src.domain.entities import Ad
 
@@ -65,6 +66,21 @@ class GetAdInternalPort(ABC):
         self,
         ad_id: int,
     ) -> Ad: ...
+
+
+class BlockAdPort(ABC):
+    @abstractmethod
+    async def execute(
+        self,
+        ad_id: int,
+        reason: str,
+        expected_updated_at: datetime,
+    ) -> bool: ...
+
+
+class ArchiveUserAdsPort(ABC):
+    @abstractmethod
+    async def execute(self, user_id: int) -> int: ...
 
 
 class ListAdsPort(ABC):

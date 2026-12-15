@@ -54,13 +54,25 @@ class FakeAdRepository(AdRepository):
         limit: int,
         offset: int,
     ) -> tuple[List[Ad], int]:
-        filtered = [ad for ad in self._ads.values() if ad.status == AdStatus.ACTIVE]
         if user_id is not None:
-            filtered = [ad for ad in filtered if ad.user_id == user_id]
+            filtered = [
+                ad
+                for ad in self._ads.values()
+                if ad.user_id == user_id and ad.status != AdStatus.ARCHIVED
+            ]
+        else:
+            filtered = [ad for ad in self._ads.values() if ad.status == AdStatus.ACTIVE]
 
         filtered.sort(key=lambda a: a.created_at, reverse=True)
 
         return filtered[offset : offset + limit], len(filtered)
+
+    async def active_for_user(self, user_id: int) -> List[Ad]:
+        return [
+            ad
+            for ad in self._ads.values()
+            if ad.user_id == user_id and ad.status == AdStatus.ACTIVE
+        ]
 
     async def save(self, ad: Ad) -> None:
         self._ads[ad.id] = ad
@@ -110,6 +122,8 @@ class FakeUserProfileService(UserProfileService):
     def __init__(self, names: dict[int, str] | None = None) -> None:
         self.names: dict[int, str] = names or {}
         self.calls: list[int] = []
+        self.active_calls: list[int] = []
+        self.unavailable = False
 
     async def user(self, user_id: int) -> UserInfo | None:
         self.calls.append(user_id)
@@ -117,6 +131,14 @@ class FakeUserProfileService(UserProfileService):
         if name is None:
             return None
         return UserInfo(id=user_id, name=name)
+
+    async def is_active(self, user_id: int) -> bool:
+        self.active_calls.append(user_id)
+        if self.unavailable:
+            from src.application.exceptions import AuthServiceUnavailableError
+
+            raise AuthServiceUnavailableError
+        return user_id in self.names
 
 
 class FakeUnitOfWork(UnitOfWork):

@@ -51,16 +51,21 @@ class SQLAlchemyAdRepository(AdRepository):
         limit: int,
         offset: int,
     ) -> tuple[List[Ad], int]:
-        query = select(AdModel).where(AdModel.status == AdStatus.ACTIVE.value)
-        count_query = (
-            select(func.count())
-            .select_from(AdModel)
-            .where(AdModel.status == AdStatus.ACTIVE.value)
-        )
+        query = select(AdModel)
+        count_query = select(func.count()).select_from(AdModel)
 
         if user_id is not None:
-            query = query.where(AdModel.user_id == user_id)
-            count_query = count_query.where(AdModel.user_id == user_id)
+            query = query.where(
+                AdModel.user_id == user_id,
+                AdModel.status != AdStatus.ARCHIVED.value,
+            )
+            count_query = count_query.where(
+                AdModel.user_id == user_id,
+                AdModel.status != AdStatus.ARCHIVED.value,
+            )
+        else:
+            query = query.where(AdModel.status == AdStatus.ACTIVE.value)
+            count_query = count_query.where(AdModel.status == AdStatus.ACTIVE.value)
 
         query = query.order_by(AdModel.created_at.desc()).limit(limit).offset(offset)
 
@@ -69,6 +74,15 @@ class SQLAlchemyAdRepository(AdRepository):
         models = items_result.scalars().all()
         total = count_result.scalar_one()
         return [_to_entity(m) for m in models], total
+
+    async def active_for_user(self, user_id: int) -> List[Ad]:
+        result = await self._session.execute(
+            select(AdModel).where(
+                AdModel.user_id == user_id,
+                AdModel.status == AdStatus.ACTIVE.value,
+            )
+        )
+        return [_to_entity(model) for model in result.scalars().all()]
 
     async def save(
         self,
@@ -84,6 +98,7 @@ class SQLAlchemyAdRepository(AdRepository):
                 category=ad.category,
                 city=ad.city,
                 status=ad.status.value,
+                reason=ad.reason,
                 updated_at=ad.updated_at,
             )
         )
@@ -110,6 +125,7 @@ def _to_entity(model: AdModel) -> Ad:
         user_id=model.user_id,
         title=model.title,
         description=model.description,
+        reason=model.reason,
         price=model.price,
         category=model.category,
         city=model.city,

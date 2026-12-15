@@ -31,6 +31,9 @@ class AdRepository(ABC):
     ) -> tuple[List[Ad], int]: ...
 
     @abstractmethod
+    async def active_for_user(self, user_id: int) -> List[Ad]: ...
+
+    @abstractmethod
     async def save(
         self,
         ad: Ad,

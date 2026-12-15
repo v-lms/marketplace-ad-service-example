@@ -20,7 +20,7 @@ class UpdateAd(UpdateAdPort):
     ) -> Ad:
         async with self._uow as uow:
             ad = await uow.ads.get_by_id(ad_id)
-            if ad is None or ad.status == AdStatus.ARCHIVED:
+            if ad is None or ad.status != AdStatus.ACTIVE:
                 raise AdNotFoundError
             if ad.user_id != user_id:
                 raise ForbiddenError
